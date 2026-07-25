@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>가족 사다리 게임</title>
+
+<meta name="theme-color" content="#7C5CEF">
+<meta name="description" content="이름과 결과를 등록하고 사다리타기로 결과를 확인하는 가족용 게임 앱">
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+
+<!-- iOS 홈화면 설치 대응 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="사다리게임">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="app">
+
+  <header class="app-header">
+    <h1>🪜 가족 사다리 게임</h1>
+    <p class="subtitle">이름을 등록하고, 사다리를 타서 결과를 확인해보세요</p>
+  </header>
+
+  <!-- ===================== 설정 화면 ===================== -->
+  <section id="setupScreen" class="screen">
+
+    <div class="card">
+      <h2>참가자 <span id="participantCount" class="count-badge">0</span></h2>
+      <div class="input-row">
+        <input type="text" id="participantInput" placeholder="이름 입력 (예: 아빠)" maxlength="12" autocomplete="off">
+        <button id="addParticipantBtn" class="btn btn-add" aria-label="참가자 추가">추가</button>
+      </div>
+      <ul id="participantList" class="chip-list"></ul>
+    </div>
+
+    <div class="card">
+      <h2>결과(목적지) <span id="destinationCount" class="count-badge">0</span></h2>
+      <div class="input-row">
+        <input type="text" id="destinationInput" placeholder="결과 입력 (예: 치킨 쏘기)" maxlength="20" autocomplete="off">
+        <button id="addDestinationBtn" class="btn btn-add" aria-label="결과 추가">추가</button>
+      </div>
+      <ul id="destinationList" class="chip-list"></ul>
+    </div>
+
+    <p id="setupWarning" class="warning" hidden></p>
+
+    <button id="startGameBtn" class="btn btn-primary btn-large" disabled>사다리 만들기</button>
+
+    <button id="clearAllBtn" class="btn btn-text">전체 초기화</button>
+  </section>
+
+  <!-- ===================== 게임 화면 ===================== -->
+  <section id="gameScreen" class="screen" hidden>
+
+    <div class="game-toolbar">
+      <button id="backToSetupBtn" class="btn btn-ghost">← 참가자 수정</button>
+      <button id="reshuffleBtn" class="btn btn-ghost">🔀 새 사다리</button>
+    </div>
+
+    <p class="hint">이름을 눌러 결과를 확인하세요</p>
+
+    <div class="ladder-scroll">
+      <div class="ladder-inner">
+        <div id="namesRow" class="labels-row names-row"></div>
+        <canvas id="ladderCanvas"></canvas>
+        <div id="destsRow" class="labels-row dests-row"></div>
+      </div>
+    </div>
+
+    <div class="game-toolbar bottom">
+      <button id="revealAllBtn" class="btn btn-ghost">전체 결과 한번에 보기</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- 결과 모달 -->
+<div id="resultModal" class="modal-backdrop" hidden>
+  <div class="modal-card">
+    <p class="modal-name" id="modalName"></p>
+    <p class="modal-arrow">↓</p>
+    <p class="modal-dest" id="modalDest"></p>
+    <button id="modalCloseBtn" class="btn btn-primary">확인</button>
+  </div>
+</div>
+
+<!-- 전체 결과 모달 -->
+<div id="allResultsModal" class="modal-backdrop" hidden>
+  <div class="modal-card modal-card-wide">
+    <h3>전체 결과</h3>
+    <ul id="allResultsList" class="results-list"></ul>
+    <button id="allResultsCloseBtn" class="btn btn-primary">확인</button>
+  </div>
+</div>
+
+<!-- 설치 안내 토스트 -->
+<div id="installToast" class="install-toast" hidden>
+  <span id="installToastText"></span>
+  <button id="installToastAction" class="install-toast-action" hidden>설치</button>
+  <button id="installToastClose" aria-label="닫기">✕</button>
+</div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
