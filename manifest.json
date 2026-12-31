@@ -1,13 +1,13 @@
 {
   "name": "가족 사다리 게임",
   "short_name": "사다리게임",
-  "description": "이름과 결과를 등록하고 사다리타기로 결과를 확인하는 가족용 게임 앱",
+  "description": "사다리 타기와 가위바위보로 정하는 가족용 게임 앱",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F5F3FF",
-  "theme_color": "#7C5CEF",
+  "background_color": "#6CCBF5",
+  "theme_color": "#6CCBF5",
   "lang": "ko",
   "icons": [
     {

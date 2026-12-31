@@ -2,16 +2,18 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>가족 사다리 게임</title>
 
-<meta name="theme-color" content="#7C5CEF">
+<meta name="theme-color" content="#6CCBF5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1B2350" media="(prefers-color-scheme: dark)">
 <meta name="description" content="이름과 결과를 등록하고 사다리타기로 결과를 확인하는 가족용 게임 앱">
 
 <!-- PWA -->
 <link rel="manifest" href="manifest.json">
 
 <!-- iOS 홈화면 설치 대응 -->
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="사다리게임">
@@ -22,55 +24,107 @@
 </head>
 <body>
 
-<div class="app">
+<div class="scenery" aria-hidden="true">
+  <div class="stars"></div>
+  <div class="sun"></div>
+  <div class="cloud cloud-a"></div>
+  <div class="cloud cloud-b"></div>
+  <div class="cloud cloud-c"></div>
+  <svg class="land" viewBox="0 0 480 300" preserveAspectRatio="xMidYMax meet">
+    <path class="ridge" d="M-400 190Q-250 90-120 150T90 130t170 10 150-30 160 40 330-10v150H-400z"/>
+    <path class="ridge" d="M-2400 190h2001v200h-2001zM899 140h2000v200H899z"/>
+    <path class="hill-far" d="M-400 220Q-220 120-60 190T190 170q110-60 220 0t490 20v120H-400z"/>
+    <g transform="translate(56 196) scale(0.6)"><path class="trunk" d="M-4 0h8v-14h-8z"/><path class="pine" d="M0-86 22-46H13L28-12h-56L-13-46h-9z"/><path class="leaf-hi" d="M0-86-22-46h9L-6-60z"/></g><g transform="translate(84 192) scale(0.8)"><path class="trunk" d="M-4 0h8v-14h-8z"/><path class="pine" d="M0-86 22-46H13L28-12h-56L-13-46h-9z"/><path class="leaf-hi" d="M0-86-22-46h9L-6-60z"/></g><g transform="translate(-70 200) scale(0.8)"><path class="trunk" d="M-4 0h8v-14h-8z"/><path class="pine" d="M0-86 22-46H13L28-12h-56L-13-46h-9z"/><path class="leaf-hi" d="M0-86-22-46h9L-6-60z"/></g><g transform="translate(560 190) scale(0.9)"><path class="trunk" d="M-4 0h8v-14h-8z"/><path class="pine" d="M0-86 22-46H13L28-12h-56L-13-46h-9z"/><path class="leaf-hi" d="M0-86-22-46h9L-6-60z"/></g><g transform="translate(396 176) scale(0.72)"><path class="trunk" d="M-5 0h10l-2-34h-6z"/><circle class="leaf" cx="0" cy="-52" r="28"/><circle class="leaf" cx="-19" cy="-38" r="18"/><circle class="leaf" cx="19" cy="-38" r="18"/><circle class="leaf-hi" cx="-8" cy="-62" r="12"/></g><g transform="translate(438 186) scale(0.9)"><path class="trunk" d="M-5 0h10l-2-34h-6z"/><circle class="leaf" cx="0" cy="-52" r="28"/><circle class="leaf" cx="-19" cy="-38" r="18"/><circle class="leaf" cx="19" cy="-38" r="18"/><circle class="leaf-hi" cx="-8" cy="-62" r="12"/></g><g transform="translate(-130 200) scale(1)"><path class="trunk" d="M-5 0h10l-2-34h-6z"/><circle class="leaf" cx="0" cy="-52" r="28"/><circle class="leaf" cx="-19" cy="-38" r="18"/><circle class="leaf" cx="19" cy="-38" r="18"/><circle class="leaf-hi" cx="-8" cy="-62" r="12"/></g><g transform="translate(620 196) scale(1)"><path class="trunk" d="M-5 0h10l-2-34h-6z"/><circle class="leaf" cx="0" cy="-52" r="28"/><circle class="leaf" cx="-19" cy="-38" r="18"/><circle class="leaf" cx="19" cy="-38" r="18"/><circle class="leaf-hi" cx="-8" cy="-62" r="12"/></g>
+    <path class="hill-far" d="M-2400 220h2001v200h-2001zM899 190h2000v200H899z"/>
+    <path class="grass" d="M-400 250Q-160 205 80 226t380-6 440 20v100H-400z"/>
+    <path class="grass" d="M-2400 250h2001v200h-2001zM899 240h2000v200H899z"/>
+    <path class="grass-lit" d="M-400 250Q-160 205 80 226t380-6 440 20v7Q700 215 460 229T80 235-400 259z"/>
+    <path class="tuft" d="M40 252q-3-10-9-13 8 1 11 8 0-10 4-16 1 9 0 16 4-7 11-8-7 4-9 13z"/><path class="tuft" d="M150 262q-3-10-9-13 8 1 11 8 0-10 4-16 1 9 0 16 4-7 11-8-7 4-9 13z"/><path class="tuft" d="M300 250q-3-10-9-13 8 1 11 8 0-10 4-16 1 9 0 16 4-7 11-8-7 4-9 13z"/><path class="tuft" d="M430 262q-3-10-9-13 8 1 11 8 0-10 4-16 1 9 0 16 4-7 11-8-7 4-9 13z"/><path class="tuft" d="M-60 256q-3-10-9-13 8 1 11 8 0-10 4-16 1 9 0 16 4-7 11-8-7 4-9 13z"/><path class="tuft" d="M540 258q-3-10-9-13 8 1 11 8 0-10 4-16 1 9 0 16 4-7 11-8-7 4-9 13z"/><g transform="translate(100 262)"><path class="stem" d="M0 0v-12"/><g fill="#FF8FC0"><circle cx="-4" cy="-14" r="4"/><circle cx="4" cy="-14" r="4"/><circle cx="0" cy="-18" r="4"/><circle cx="0" cy="-10" r="4"/></g><circle cx="0" cy="-14" r="3" fill="#FFF3B0"/></g><g transform="translate(118 270)"><path class="stem" d="M0 0v-12"/><g fill="#FFFFFF"><circle cx="-4" cy="-14" r="4"/><circle cx="4" cy="-14" r="4"/><circle cx="0" cy="-18" r="4"/><circle cx="0" cy="-10" r="4"/></g><circle cx="0" cy="-14" r="3" fill="#FFF3B0"/></g><g transform="translate(352 264)"><path class="stem" d="M0 0v-12"/><g fill="#FFC93C"><circle cx="-4" cy="-14" r="4"/><circle cx="4" cy="-14" r="4"/><circle cx="0" cy="-18" r="4"/><circle cx="0" cy="-10" r="4"/></g><circle cx="0" cy="-14" r="3" fill="#FFF3B0"/></g><g transform="translate(372 256)"><path class="stem" d="M0 0v-12"/><g fill="#FFFFFF"><circle cx="-4" cy="-14" r="4"/><circle cx="4" cy="-14" r="4"/><circle cx="0" cy="-18" r="4"/><circle cx="0" cy="-10" r="4"/></g><circle cx="0" cy="-14" r="3" fill="#FFF3B0"/></g><g transform="translate(238 276)"><path class="stem" d="M0 0v-12"/><g fill="#FF8FC0"><circle cx="-4" cy="-14" r="4"/><circle cx="4" cy="-14" r="4"/><circle cx="0" cy="-18" r="4"/><circle cx="0" cy="-10" r="4"/></g><circle cx="0" cy="-14" r="3" fill="#FFF3B0"/></g>
+  </svg>
+</div>
 
-  <header class="app-header">
-    <h1>🪜 가족 사다리 게임</h1>
-    <p class="subtitle">이름을 등록하고, 사다리를 타서 결과를 확인해보세요</p>
-    <div class="fx-toggles">
-      <button id="soundToggle" type="button" class="fx-toggle" role="switch" aria-label="소리" aria-checked="true" data-sfx="none"></button>
-      <button id="hapticsToggle" type="button" class="fx-toggle" role="switch" aria-label="진동" aria-checked="true" data-sfx="none"></button>
+<div id="app" class="app">
+
+  <div class="topbar">
+    <div id="modeTabs" class="mode-tabs" role="radiogroup" aria-label="게임 고르기">
+      <button type="button" role="radio" data-mode="ladder">사다리</button>
+      <button type="button" role="radio" data-mode="rps">가위바위보</button>
     </div>
-  </header>
+    <button id="backToSetupBtn" type="button" class="round-btn" aria-label="처음 화면으로" hidden>
+      <svg viewBox="0 0 24 24"><path d="M14.5 5 8 12l6.5 7"/></svg>
+    </button>
+    <p id="hint" class="hint" role="status" hidden></p>
+    <div class="topbar-right">
+      <button id="soundToggle" type="button" class="round-btn" role="switch" aria-label="소리" aria-checked="true" data-sfx="none">
+        <svg viewBox="0 0 24 24"><path class="solid" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="when-on" d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="when-off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+      </button>
+      <button id="musicToggle" type="button" class="round-btn" role="switch" aria-label="배경음악" aria-checked="true" data-sfx="none">
+        <svg viewBox="0 0 24 24"><path d="M9 17V5.5l10-2V15"/><circle class="solid" cx="6.5" cy="17" r="2.7"/><circle class="solid" cx="16.5" cy="15" r="2.7"/><path class="when-off" d="m3 4 18 17"/></svg>
+      </button>
+      <button id="hapticsToggle" type="button" class="round-btn" role="switch" aria-label="진동" aria-checked="true" data-sfx="none">
+        <svg viewBox="0 0 24 24"><rect class="solid" x="8" y="4.5" width="8" height="15" rx="2"/><path class="when-on" d="M4.8 8.5v7M19.2 8.5v7M2 10.5v3M22 10.5v3"/><path class="when-off" d="m4 4 16 16"/></svg>
+      </button>
+    </div>
+  </div>
 
   <!-- ===================== 설정 화면 ===================== -->
-  <section id="setupScreen" class="screen">
+  <section id="setupScreen" class="screen setup">
 
-    <div class="card">
-      <h2>참가자 <span id="participantCount" class="count-badge">0</span></h2>
+    <h1 id="logo" class="logo"></h1>
+
+    <div class="board">
+      <h2><span id="whoTitle"></span> <span id="participantCount" class="count-badge">0</span></h2>
       <div class="input-row">
-        <input type="text" id="participantInput" placeholder="이름 입력 (예: 아빠)" maxlength="12" autocomplete="off">
+        <input type="text" id="participantInput" aria-label="참가자 이름" placeholder="이름 (예: 아빠)" maxlength="12" autocomplete="off" enterkeyhint="done">
         <button id="addParticipantBtn" data-sfx="none" class="btn btn-add" aria-label="참가자 추가">추가</button>
       </div>
-      <ul id="participantList" class="chip-list"></ul>
-    </div>
+      <ul id="participantList" class="buddy-list"></ul>
 
-    <div class="card">
-      <h2>결과(목적지) <span id="destinationCount" class="count-badge">0</span></h2>
+      <div id="quickAdd" class="quick-add" role="group" aria-label="가족 바로 추가" hidden></div>
+      <p id="dressHint" class="board-note" hidden>캐릭터를 누르면 얼굴을 꾸밀 수 있어요</p>
+
+      <div id="ladderOptions">
+      <h2>무엇이 걸렸나요? <span id="destinationCount" class="count-badge">0</span></h2>
       <div class="input-row">
-        <input type="text" id="destinationInput" placeholder="결과 입력 (예: 치킨 쏘기)" maxlength="20" autocomplete="off">
+        <input type="text" id="destinationInput" aria-label="결과" placeholder="결과 (예: 치킨 쏘기)" maxlength="20" autocomplete="off" enterkeyhint="done">
         <button id="addDestinationBtn" data-sfx="none" class="btn btn-add" aria-label="결과 추가">추가</button>
       </div>
       <ul id="destinationList" class="chip-list"></ul>
+      <button id="fillBtn" type="button" class="btn btn-fill" data-sfx="none" hidden></button>
+      </div>
+
+      <div id="rpsOptions" hidden>
+        <p id="restHint" class="board-note" hidden>쉴 사람은 캐릭터를 눌러 주세요</p>
+        <h2>어떻게 낼까요?</h2>
+        <div class="choice" role="radiogroup" aria-label="내는 방법" data-option="play">
+          <button type="button" role="radio" data-value="direct"><b>직접 내기</b><small>2~4명이 동시에</small></button>
+          <button type="button" role="radio" data-value="auto"><b>캐릭터가 대신</b><small>20명까지</small></button>
+        </div>
+        <h2>누구를 뽑을까요?</h2>
+        <div class="choice" role="radiogroup" aria-label="뽑을 사람" data-option="goal">
+          <button type="button" role="radio" data-value="win"><b>이긴 사람</b></button>
+          <button type="button" role="radio" data-value="lose"><b>진 사람</b></button>
+        </div>
+      </div>
+
+      <button id="clearAllBtn" class="btn btn-text">모두 지우기</button>
     </div>
 
-    <p id="setupWarning" class="warning" hidden></p>
+    <!-- 설치 안내 -->
+    <div id="installToast" class="install-toast" hidden>
+      <span id="installToastText"></span>
+      <button id="installToastAction" class="install-toast-action" hidden>설치</button>
+      <button id="installToastClose" aria-label="설치 안내 닫기">✕</button>
+    </div>
 
-    <button id="startGameBtn" data-sfx="none" class="btn btn-primary btn-large" disabled>사다리 만들기</button>
-
-    <button id="clearAllBtn" class="btn btn-text">전체 초기화</button>
+    <div class="start-dock">
+      <p id="setupWarning" class="warning" role="status" hidden></p>
+      <button id="startGameBtn" data-sfx="none" class="btn btn-primary btn-large" disabled>사다리 만들기</button>
+    </div>
   </section>
 
   <!-- ===================== 게임 화면 ===================== -->
-  <section id="gameScreen" class="screen" hidden>
-
-    <div class="game-toolbar">
-      <button id="backToSetupBtn" class="btn btn-ghost">← 참가자 수정</button>
-      <button id="reshuffleBtn" class="btn btn-ghost">🔀 새 사다리</button>
-    </div>
-
-    <p class="hint">이름을 눌러 결과를 확인하세요</p>
-
+  <section id="gameScreen" class="screen game" hidden>
     <div id="ladderScroll" class="ladder-scroll">
       <div class="ladder-inner">
         <div id="namesRow" class="labels-row names-row"></div>
@@ -79,40 +133,76 @@
       </div>
     </div>
 
-    <div class="game-toolbar bottom">
-      <button id="revealAllBtn" data-sfx="none" class="btn btn-ghost">전체 결과 한번에 보기</button>
+    <div class="game-actions">
+      <button id="reshuffleBtn" class="btn btn-plain">새 사다리</button>
+      <button id="revealAllBtn" data-sfx="none" class="btn btn-plain">상자 모두 열기</button>
     </div>
+  </section>
+
+  <!-- ===================== 가위바위보 ===================== -->
+  <section id="rpsScreen" class="screen game" hidden>
+    <p id="rpsStatus" class="rps-status" role="status"></p>
+    <div id="rpsStage" class="rps-stage"></div>
   </section>
 
 </div>
 
-<!-- 결과 모달 -->
-<div id="resultModal" class="modal-backdrop reveal" hidden>
-  <div class="modal-card">
+<!-- 결과 공개 (화면 전체, 두 게임 공용) -->
+<div id="resultModal" class="reveal" role="dialog" aria-modal="true" aria-labelledby="modalName modalDest" hidden>
+  <div class="reveal-stage">
+  <div class="reveal-rays"></div>
+  <div class="reveal-body">
+    <div id="modalBuddy" class="reveal-buddy"></div>
     <p class="modal-name" id="modalName"></p>
-    <p class="modal-arrow">↓</p>
     <p class="modal-dest" id="modalDest"></p>
-    <button id="modalCloseBtn" class="btn btn-primary">확인</button>
+    <button id="modalCloseBtn" class="btn btn-primary btn-large">다음 사람</button>
+    <button id="modalSecondBtn" class="btn btn-plain" hidden>사람 바꾸기</button>
+  </div>
   </div>
 </div>
 
-<!-- 전체 결과 모달 -->
-<div id="allResultsModal" class="modal-backdrop" hidden>
-  <div class="modal-card modal-card-wide">
-    <h3>전체 결과</h3>
+<!-- 전체 결과 -->
+<div id="allResultsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="allResultsTitle" hidden>
+  <div class="modal-card">
+    <h2 id="allResultsTitle">전체 결과</h2>
     <ul id="allResultsList" class="results-list"></ul>
-    <button id="allResultsCloseBtn" class="btn btn-primary">확인</button>
+    <div class="modal-actions">
+      <button id="allResultsCloseBtn" class="btn btn-plain">닫기</button>
+      <button id="playAgainBtn" class="btn btn-primary" data-sfx="none">한 판 더</button>
+    </div>
   </div>
 </div>
 
-<!-- 설치 안내 토스트 -->
-<div id="installToast" class="install-toast" hidden>
-  <span id="installToastText"></span>
-  <button id="installToastAction" class="install-toast-action" hidden>설치</button>
-  <button id="installToastClose" aria-label="닫기">✕</button>
+<!-- 얼굴 꾸미기 -->
+<div id="dressModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="dressTitle" hidden>
+  <div class="modal-card dress-card">
+    <h2 id="dressTitle"></h2>
+    <div id="dressPreview" class="dress-preview"></div>
+    <div id="dressTabs" class="dress-tabs" role="tablist" aria-label="꾸밀 곳"></div>
+    <div id="dressOptions" class="dress-options"></div>
+    <div class="modal-actions">
+      <button id="dressCancelBtn" class="btn btn-plain">취소</button>
+      <button id="dressDoneBtn" class="btn btn-primary" data-sfx="none">완료</button>
+    </div>
+  </div>
 </div>
 
+<!-- 확인 질문 -->
+<div id="askModal" class="modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="askText" hidden>
+  <div class="modal-card">
+    <p id="askText" class="ask-text"></p>
+    <div class="modal-actions">
+      <button id="askNoBtn" class="btn btn-plain">취소</button>
+      <button id="askYesBtn" class="btn btn-primary"></button>
+    </div>
+  </div>
+</div>
+
+<script src="js/music.js"></script>
 <script src="js/effects.js"></script>
+<script src="js/people.js"></script>
+<script src="js/buddy.js"></script>
+<script src="js/rps.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

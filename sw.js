@@ -1,9 +1,13 @@
-const CACHE_NAME = 'ladder-game-v2';
+const CACHE_NAME = 'ladder-game-v4';
 const APP_SHELL = [
   './',
   './index.html',
   './css/style.css',
+  './js/music.js',
   './js/effects.js',
+  './js/people.js',
+  './js/buddy.js',
+  './js/rps.js',
   './js/app.js',
   './manifest.json',
   './icons/icon-192.png',

@@ -1,18 +1,22 @@
-/* 효과음(Web Audio 합성) · 진동 · 꽃가루. 소리 파일 없이 모두 코드로 만든다. */
+/* 효과음·배경음악 켜고 끄기, 진동, 꽃가루. 악기와 곡은 music.js에 있다. */
 window.LadderFx = (() => {
   'use strict';
 
   /* ============ 설정 저장 ============ */
-  const KEYS = { sound: 'ladderGame.sound', haptics: 'ladderGame.haptics' };
+  const KEYS = { sound: 'ladderGame.sound', music: 'ladderGame.music', haptics: 'ladderGame.haptics' };
 
   function readFlag(key) {
     try { return localStorage.getItem(key) !== '0'; } catch (e) { return true; }
+  }
+  function hasFlag(key) {
+    try { return localStorage.getItem(key) !== null; } catch (e) { return false; }
   }
   function writeFlag(key, on) {
     try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* 저장이 막혀도 이번 실행 중에는 동작 */ }
   }
 
   let soundOn = readFlag(KEYS.sound);
+  let musicOn = readFlag(KEYS.music) && (soundOn || hasFlag(KEYS.music)); // 전에 소리를 꺼 둔 사람에게 갑자기 음악이 나오지 않게
   let hapticsOn = readFlag(KEYS.haptics);
 
   const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -24,22 +28,28 @@ window.LadderFx = (() => {
   const MAX_UNLOCK_WAIT_MS = 300;
 
   let audio = null;
-  let master = null;
-  let noiseBuffer = null;
+  let sfxBus = null;
+  let musicBus = null;
+  let kit = null;   // 효과음용 악기
+  let band = null;  // 배경음악 연주기
 
   function ensureAudio() {
     if (audio || !AudioCtor) return audio;
     try {
       audio = new AudioCtor();
-      master = audio.createGain();
-      master.gain.value = 0.8;
       const limiter = audio.createDynamicsCompressor();
-      master.connect(limiter);
       limiter.connect(audio.destination);
-
-      noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
-      const data = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      sfxBus = audio.createGain();
+      sfxBus.gain.value = soundOn ? 0.85 : 0;
+      sfxBus.connect(limiter);
+      musicBus = audio.createGain();
+      musicBus.gain.value = 0;
+      musicBus.connect(limiter);
+      kit = window.LadderMusic.instruments(audio, sfxBus);
+      band = window.LadderMusic.player(audio, musicBus);
+      band.setScene(scene);
+      applyMusicLevel(0.4);
+      if (musicOn) band.start();
     } catch (e) {
       audio = null;
     }
@@ -57,7 +67,7 @@ window.LadderFx = (() => {
   // 휴대폰 브라우저는 화면을 누른 순간에만 소리를 허용한다. 전화·화면 잠금 뒤 다시
   // 멈춰 있을 수도 있으므로 한 번만이 아니라 누를 때마다 확인한다.
   function unlockOnGesture() {
-    if (!soundOn || !ensureAudio()) return;
+    if (!(soundOn || musicOn) || !ensureAudio()) return;
     if (audio.state !== 'running') resumeAudio();
   }
   ['pointerup', 'touchend', 'click', 'keydown'].forEach((type) => {
@@ -68,96 +78,62 @@ window.LadderFx = (() => {
     if (!audio) return;
     if (document.hidden) {
       try { Promise.resolve(audio.suspend()).catch(() => {}); } catch (e) { /* 무시 */ }
-    } else if (soundOn) {
+    } else if (soundOn || musicOn) {
       resumeAudio();
     }
   });
 
-  /* ============ 합성 도구 ============ */
-  function envelope(at, attack, dur, peak, out) {
-    const g = audio.createGain();
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(peak, at + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-    g.connect(out || master);
-    return g;
-  }
-
-  function tone({ freq, to, type = 'sine', dur = 0.1, gain = 0.2, delay = 0, attack = 0.005, out }) {
-    const at = audio.currentTime + delay;
-    const osc = audio.createOscillator();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, at);
-    if (to) osc.frequency.exponentialRampToValueAtTime(to, at + dur);
-    osc.connect(envelope(at, attack, dur, gain, out));
-    osc.start(at);
-    osc.stop(at + dur + 0.02);
-  }
-
-  function noise({ freq, q = 1, filter = 'bandpass', dur = 0.05, gain = 0.2, delay = 0, attack = 0.002, out }) {
-    const at = audio.currentTime + delay;
-    const src = audio.createBufferSource();
-    src.buffer = noiseBuffer;
-    src.loop = true;
-    const f = audio.createBiquadFilter();
-    f.type = filter;
-    f.frequency.value = freq;
-    f.Q.value = q;
-    src.connect(f);
-    f.connect(envelope(at, attack, dur, gain, out));
-    src.start(at, Math.random() * 0.5);
-    src.stop(at + dur + 0.02);
-  }
-
   /* ============ 효과음 ============ */
-  // 아래로 내려갈수록 낮아지는 5음계(도·레·미·솔·라)
-  const SCALE = [1567.98, 1318.51, 1174.66, 1046.5, 880, 783.99, 659.25, 587.33, 523.25];
+  // 배경음악과 같은 악기·같은 음계(도레미솔라)를 써서 겹쳐 울려도 어울린다.
+  const LADDER = [96, 93, 91, 88, 86, 84, 81, 79, 76, 74, 72];
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-  function fanfare(delay) {
-    // "짜-잔!"
-    tone({ freq: 523.25, type: 'triangle', dur: 0.12, gain: 0.25, delay });
-    tone({ freq: 783.99, type: 'triangle', dur: 0.12, gain: 0.2, delay });
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq) => {
-      tone({ freq, type: 'triangle', dur: 0.9, gain: 0.2, delay: delay + 0.13 });
-    });
-    tone({ freq: 2093, dur: 0.7, gain: 0.06, delay: delay + 0.13 });
-    noise({ freq: 5000, filter: 'highpass', q: 0.5, dur: 0.8, gain: 0.14, delay: delay + 0.13 });
-    tone({ freq: 220, to: 70, dur: 0.25, gain: 0.35, delay: delay + 0.13 });
+  function fanfare(t) {
+    [60, 64, 67].forEach((m) => { kit.brass(t, m, 0.13); kit.brass(t + 0.16, m, 0.13); });
+    [60, 67, 72, 76].forEach((m) => kit.brass(t + 0.34, m, 0.9, 1.15));
+    [72, 76, 79, 84, 88, 91].forEach((m, i) => kit.bell(t + 0.36 + i * 0.055, m, 1.1));
+    kit.bass(t + 0.34, 48, 0.7);
+    [0, 0.16, 0.34].forEach((d) => kit.kick(t + d));
+    kit.hiss(t + 0.34, 1, 0.16, 6000, { type: 'highpass', dry: false });
   }
 
   const SOUNDS = {
-    tap() { tone({ freq: 620, to: 880, type: 'triangle', dur: 0.07, gain: 0.16 }); },
-    add() {
-      tone({ freq: 659.25, type: 'triangle', dur: 0.09, gain: 0.18 });
-      tone({ freq: 987.77, type: 'triangle', dur: 0.14, gain: 0.18, delay: 0.07 });
-    },
-    remove() { tone({ freq: 520, to: 260, type: 'triangle', dur: 0.12, gain: 0.18 }); },
-    build() {
-      SCALE.slice(2, 8).reverse().forEach((freq, i) => {
-        tone({ freq, type: 'triangle', dur: 0.12, gain: 0.16, delay: i * 0.055 });
-        noise({ freq: 1800, dur: 0.03, gain: 0.12, delay: i * 0.055 });
+    tap(t) { kit.marimba(t, pick([72, 76, 79]), 0.75); },
+    add(t) { kit.marimba(t, 76); kit.marimba(t + 0.08, 84); kit.bell(t + 0.08, 96, 0.5); },
+    remove(t) { kit.marimba(t, 72, 0.9); kit.marimba(t + 0.08, 64, 0.8); },
+    build(t) {
+      [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => {
+        kit.marimba(t + i * 0.075, m, 0.9);
+        kit.block(t + i * 0.075, 76 + (i % 2) * 5, 0.7);
       });
+      kit.bell(t + 0.56, 96);
     },
-    go() { tone({ freq: 392, to: 1046.5, dur: 0.2, gain: 0.2 }); },
-    // 한 칸 내려갈 때 "톡"
-    step(progress) {
-      noise({ freq: 2400 - progress * 1200, q: 3, dur: 0.035, gain: 0.22 });
-      tone({ freq: 700 - progress * 300, dur: 0.04, gain: 0.07 });
+    go(t) { kit.whistle(t, 72, 91, 0.32); kit.bell(t + 0.3, 91, 0.7); },
+    step(t) { kit.block(t, pick([79, 81, 84]), 0.6); },
+    turn(t, progress) {
+      const m = LADDER[Math.min(LADDER.length - 1, Math.floor(progress * LADDER.length))];
+      kit.marimba(t, m, 1.25);
+      kit.bell(t, m, 0.6);
     },
-    // 가로줄에서 꺾일 때 "띵"
-    turn(progress) {
-      const freq = SCALE[Math.min(SCALE.length - 1, Math.floor(progress * SCALE.length))];
-      tone({ freq, type: 'triangle', dur: 0.22, gain: 0.24 });
-      tone({ freq: freq * 2, dur: 0.12, gain: 0.07 });
+    pop(t) {
+      kit.whistle(t, 60, 86, 0.12, 1.6);
+      [84, 88, 91, 96].forEach((m, i) => kit.bell(t + 0.1 + i * 0.05, m, 0.9));
     },
-    reveal() { fanfare(0); },
-    revealAll(count) {
-      const gap = Math.min(0.07, 0.8 / count);
-      for (let i = 0; i < count; i++) {
-        const freq = SCALE[SCALE.length - 1 - (i % SCALE.length)];
-        tone({ freq, type: 'triangle', dur: 0.12, gain: 0.16, delay: i * gap });
-      }
-      fanfare(count * gap + 0.05);
+    beat(t, n) { kit.kick(t, 1.1); kit.drum(t, 1.1); kit.marimba(t, n ? 72 : 67, 1.3); },
+    shoot(t) {
+      kit.kick(t, 1.2);
+      kit.snap(t, 2);
+      [72, 76, 79, 84].forEach((m) => kit.marimba(t, m, 0.9));
+      kit.brass(t, 72, 0.22, 1.4);
+    },
+    draw(t) { kit.marimba(t, 76); kit.marimba(t + 0.13, 75); kit.whistle(t + 0.26, 74, 67, 0.34, 0.9); },
+    win(t) { [72, 76, 79, 84].forEach((m, i) => kit.marimba(t + i * 0.07, m)); kit.bell(t + 0.28, 96, 0.9); },
+    reveal(t) { fanfare(t); },
+    revealAll(t, count) {
+      const gap = Math.min(0.09, 0.8 / count);
+      const up = [60, 64, 67, 72, 76, 79, 84, 88, 91];
+      for (let i = 0; i < count; i++) kit.marimba(t + i * gap, up[i % up.length], 0.9);
+      fanfare(t + count * gap + 0.05);
     },
   };
 
@@ -171,7 +147,7 @@ window.LadderFx = (() => {
     });
   }
 
-  function play(name, arg) { whenReady(() => SOUNDS[name](arg)); }
+  function play(name, arg) { whenReady(() => SOUNDS[name](audio.currentTime + 0.005, arg)); }
 
   // 결과 직전 "두구두구". 도중에 멈출 수 있도록 정지 함수를 돌려준다.
   function drumroll(seconds) {
@@ -180,19 +156,37 @@ window.LadderFx = (() => {
     whenReady(() => {
       if (stopped) return;
       bus = audio.createGain();
-      bus.connect(master);
-      const gap = 0.05;
+      bus.connect(sfxBus);
+      const t = audio.currentTime;
+      const gap = 0.055;
       const hits = Math.floor(seconds / gap);
-      for (let i = 0; i < hits; i++) {
-        const level = 0.12 + 0.3 * (i / hits);
-        noise({ freq: 1100, q: 0.8, dur: 0.05, gain: level, delay: i * gap, out: bus });
-        tone({ freq: 190, to: 130, dur: 0.05, gain: level * 0.7, delay: i * gap, out: bus });
-      }
+      for (let i = 0; i < hits; i++) kit.drum(t + i * gap, (0.35 + 0.75 * (i / hits)) * (i % 2 ? 0.75 : 1), bus);
     });
     return () => {
       stopped = true;
       if (bus) { bus.disconnect(); bus = null; }
     };
+  }
+
+  /* ============ 배경음악 ============ */
+  const MUSIC_LEVEL = 0.42;
+  let scene = 'menu';
+  let duck = 1;
+
+  function applyMusicLevel(seconds) {
+    if (!musicBus) return;
+    const g = musicBus.gain;
+    g.cancelScheduledValues(audio.currentTime);
+    g.setTargetAtTime(musicOn ? MUSIC_LEVEL * duck : 0, audio.currentTime, seconds);
+  }
+  function setScene(name) {
+    scene = name;
+    if (band) band.setScene(name);
+  }
+  // 두구두구·팡파르가 돋보이도록 음악을 잠깐 줄인다(1 = 원래 크기).
+  function setDuck(level) {
+    duck = level;
+    applyMusicLevel(level < 1 ? 0.05 : 0.4);
   }
 
   /* ============ 진동 ============ */
@@ -285,8 +279,15 @@ window.LadderFx = (() => {
   function setSound(on) {
     soundOn = on;
     writeFlag(KEYS.sound, on);
-    if (master) master.gain.value = on ? 0.8 : 0; // 울리던 소리도 바로 끈다
+    if (sfxBus) sfxBus.gain.value = on ? 0.85 : 0; // 울리던 소리도 바로 끈다
     if (on) play('add');
+  }
+  function setMusic(on) {
+    musicOn = on;
+    writeFlag(KEYS.music, on);
+    if (on && ensureAudio()) { resumeAudio(); band.start(); }
+    applyMusicLevel(0.05);
+    if (!on && band) band.stop();
   }
   function setHaptics(on) {
     hapticsOn = on;
@@ -303,6 +304,10 @@ window.LadderFx = (() => {
     stopConfetti,
     reducedMotion,
     setSound,
+    setMusic,
+    setScene,
+    setDuck,
+    get musicOn() { return musicOn; },
     setHaptics,
     hapticsSupported,
     get soundOn() { return soundOn; },
