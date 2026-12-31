@@ -1,4 +1,5 @@
-const CACHE_NAME = 'ladder-game-v4';
+const CACHE_PREFIX = 'ladder-game-';
+const CACHE_NAME = CACHE_PREFIX + 'v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -24,10 +25,11 @@ self.addEventListener('install', (event) => {
   );
 });
 
+// 룰렛게임과 같은 주소(origin)를 써서 캐시 목록이 함께 보인다. 사다리의 옛 캐시만 지운다.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((names) =>
-      Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n)))
+      Promise.all(names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME).map((n) => caches.delete(n)))
     ).then(() => self.clients.claim())
   );
 });
