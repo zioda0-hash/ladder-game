@@ -10,6 +10,9 @@
   const ROW_HEIGHT = 26;
   const MARGIN_Y = 18;
 
+  const SUSPENSE_MS = 900;      // 도착 직전 "두구두구" 시간
+  const RIDE_CRUISE = 0.6;      // 전체 시간 중 일정한 속도로 내려가는 비율(이후 감속)
+
   const COLORS = [
     '#7C5CEF', '#00C2A8', '#FF7E5F', '#3D8BFF', '#F5A623',
     '#E8555A', '#22B07D', '#9C6ADE', '#2FB2E0', '#D45CC7',
@@ -26,9 +29,12 @@
   let revealed = [];       // revealed[startCol] = boolean
   let revealedPaths = {};  // { startCol: [{x,y},...] } 확인 완료된 경로(고정 표시용)
   let animating = false;
+  let ride = null;         // 진행 중인 사다리 타기 { frameId, stopRoll, destBox }
+  let scrollBeforeRide = null;
 
   /* ============ DOM ============ */
   const $ = (id) => document.getElementById(id);
+  const fx = window.LadderFx;
 
   const setupScreen = $('setupScreen');
   const gameScreen = $('gameScreen');
@@ -51,6 +57,10 @@
   const reshuffleBtn = $('reshuffleBtn');
   const revealAllBtn = $('revealAllBtn');
 
+  const soundToggle = $('soundToggle');
+  const hapticsToggle = $('hapticsToggle');
+
+  const ladderScroll = $('ladderScroll');
   const namesRow = $('namesRow');
   const destsRow = $('destsRow');
   const canvas = $('ladderCanvas');
@@ -80,6 +90,30 @@
     localStorage.setItem(STORAGE_KEY_DESTINATIONS, JSON.stringify(destinations));
   }
 
+  /* ============ 소리·진동 버튼 ============ */
+  function renderFxToggles() {
+    soundToggle.textContent = fx.soundOn ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
+    soundToggle.setAttribute('aria-checked', String(fx.soundOn));
+
+    if (!fx.hapticsSupported) {
+      hapticsToggle.textContent = '📴 진동 미지원 기기';
+      hapticsToggle.setAttribute('aria-checked', 'false');
+      hapticsToggle.disabled = true;
+      return;
+    }
+    hapticsToggle.textContent = fx.hapticsOn ? '📳 진동 켜짐' : '📴 진동 꺼짐';
+    hapticsToggle.setAttribute('aria-checked', String(fx.hapticsOn));
+  }
+  soundToggle.addEventListener('click', () => { fx.setSound(!fx.soundOn); renderFxToggles(); });
+  hapticsToggle.addEventListener('click', () => { fx.setHaptics(!fx.hapticsOn); renderFxToggles(); });
+
+  // 전용 소리가 없는 버튼(data-sfx 없음)은 공통 "톡" 소리를 낸다.
+  // 누르는 순간 화면에서 사라지는 버튼도 있어 캡처 단계에서 처리한다.
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest && e.target.closest('button');
+    if (btn && !btn.disabled && !btn.dataset.sfx) fx.play('tap');
+  }, true);
+
   /* ============ 설정 화면 렌더링 ============ */
   function renderChipList(listEl, items, onRemove) {
     listEl.innerHTML = '';
@@ -91,9 +125,10 @@
       const removeBtn = document.createElement('button');
       removeBtn.className = 'chip-remove';
       removeBtn.type = 'button';
+      removeBtn.dataset.sfx = 'none';
       removeBtn.setAttribute('aria-label', text + ' 삭제');
       removeBtn.textContent = '✕';
-      removeBtn.addEventListener('click', () => onRemove(idx));
+      removeBtn.addEventListener('click', () => { fx.play('remove'); onRemove(idx); });
       li.appendChild(span);
       li.appendChild(removeBtn);
       listEl.appendChild(li);
@@ -137,6 +172,7 @@
       return;
     }
     arr.push(value);
+    fx.play('add');
     inputEl.value = '';
     persist();
     renderSetup();
@@ -316,6 +352,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'name-btn';
+      btn.dataset.sfx = 'none';
       btn.style.setProperty('--player-color', COLORS[i % COLORS.length]);
       btn.textContent = name;
       btn.addEventListener('click', () => onNameClick(i));
@@ -356,6 +393,8 @@
 
   /* ============ 게임 시작 / 재섞기 ============ */
   function startGame() {
+    cancelRide();
+    fx.play('build');
     const n = participants.length;
     const built = generateLadder(n);
     ladderRows = built.rows;
@@ -382,6 +421,7 @@
   }
 
   backToSetupBtn.addEventListener('click', () => {
+    cancelRide();
     gameScreen.hidden = true;
     setupScreen.hidden = false;
     renderSetup();
@@ -396,55 +436,165 @@
   });
 
   /* ============ 이름 클릭 -> 애니메이션 ============ */
+  // 경로를 따라가며 소리·진동을 낼 지점. at = 출발점부터의 거리
+  function buildRideEvents(points) {
+    const events = [];
+    let acc = 0;
+    let i = 1; // 한 줄은 [가운데, (꺾인 뒤), 아래] 순서로 들어 있다
+    while (i < points.length) {
+      acc += dist(points[i - 1], points[i]);
+      const turns = points[i + 1].y === points[i].y;
+      events.push({ at: acc, type: turns ? 'turn' : 'step' });
+      if (turns) {
+        acc += dist(points[i], points[i + 1]);
+        i += 1;
+      }
+      acc += dist(points[i], points[i + 1]);
+      i += 2;
+    }
+    return events;
+  }
+
+  // 일정한 속도로 내려가다 끝에서 부드럽게 느려진다.
+  function rideProgress(t) {
+    const v = 2 / (1 + RIDE_CRUISE);
+    if (t <= RIDE_CRUISE) return v * t;
+    const rest = 1 - RIDE_CRUISE;
+    const u = (t - RIDE_CRUISE) / rest;
+    return v * RIDE_CRUISE + v * rest * (u - u * u / 2);
+  }
+
+  // 사다리가 화면보다 크면 내려가는 점과 도착 칸이 보이도록 따라간다.
+  function keepTipVisible(tip) {
+    const side = COL_WIDTH;
+    const left = ladderScroll.scrollLeft;
+    const width = ladderScroll.clientWidth;
+    if (tip.x > left + width - side) ladderScroll.scrollLeft = tip.x - width + side;
+    else if (tip.x < left + side) ladderScroll.scrollLeft = tip.x - side;
+
+    const overflow = canvas.getBoundingClientRect().top + tip.y - (window.innerHeight - 110);
+    if (overflow > 0) window.scrollBy(0, overflow);
+  }
+
+  function drawTip(tip, color, pulse) {
+    if (pulse > 0) {
+      ctx.beginPath();
+      ctx.arc(tip.x, tip.y, 5 + pulse * 11, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.35 * (1 - pulse * 0.6);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  // 진행 중인 사다리 타기를 정리한다(끝났을 때와 중간에 그만둘 때 모두 사용).
+  function cancelRide() {
+    if (!ride) return;
+    cancelAnimationFrame(ride.frameId);
+    if (ride.stopRoll) ride.stopRoll();
+    if (ride.destBox) ride.destBox.classList.remove('suspense');
+    ride = null;
+    animating = false;
+  }
+
   function onNameClick(startIdx) {
     if (animating) return;
     const n = participants.length;
     const points = pathCache[startIdx];
     const color = COLORS[startIdx % COLORS.length];
-    animating = true;
-
-    const duration = 700 + points.length * 15;
+    const calm = fx.reducedMotion();
+    const events = calm ? [] : buildRideEvents(points);
+    const totalLen = polylineLength(points);
+    const duration = calm ? 0 : Math.min(3800, 1200 + points.length * 45);
     const startTime = performance.now();
+    let nextEvent = 0;
+
+    animating = true;
+    ride = { frameId: 0, stopRoll: null, destBox: null };
+    scrollBeforeRide = calm ? null : window.scrollY;
+    fx.play('go');
+
+    function fireEvents(progress) {
+      let passed = null;
+      while (nextEvent < events.length && events[nextEvent].at <= progress * totalLen) {
+        // 화면이 잠깐 멈춰 여러 지점을 한꺼번에 지나면 하나만 낸다(꺾임 우선).
+        if (!passed || events[nextEvent].type === 'turn') passed = events[nextEvent];
+        nextEvent += 1;
+      }
+      if (!passed) return;
+      fx.play(passed.type, passed.at / totalLen);
+      if (passed.type === 'turn') fx.vibrate('turn');
+    }
+
+    function beginSuspense() {
+      ride.stopRoll = fx.drumroll(SUSPENSE_MS / 1000);
+      ride.destBox = $('dest-' + mapping[startIdx]);
+      ride.destBox.style.setProperty('--player-color', color);
+      ride.destBox.classList.add('suspense');
+    }
 
     function frame(now) {
-      const t = Math.min(1, (now - startTime) / duration);
-      const eased = 1 - Math.pow(1 - t, 2);
+      const elapsed = Math.max(0, now - startTime);
+      const t = duration ? Math.min(1, elapsed / duration) : 1;
+      const progress = rideProgress(t);
       redrawAll(n);
-      const partial = partialPolyline(points, eased);
+      const partial = t < 1 ? partialPolyline(points, progress) : points;
       strokePolyline(partial, color, 5);
-      // 진행 중인 위치에 점 표시
       const tip = partial[partial.length - 1];
-      ctx.beginPath();
-      ctx.arc(tip.x, tip.y, 5, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
+      fireEvents(progress);
+      if (!calm) keepTipVisible(tip);
 
-      if (t < 1) {
-        requestAnimationFrame(frame);
+      if (t === 1 && !ride.destBox) beginSuspense();
+      const waited = elapsed - duration;
+      drawTip(tip, color, t === 1 && !calm ? (waited % 300) / 300 : 0);
+
+      if (waited < SUSPENSE_MS) {
+        ride.frameId = requestAnimationFrame(frame);
       } else {
         finishReveal(startIdx);
       }
     }
-    requestAnimationFrame(frame);
+    ride.frameId = requestAnimationFrame(frame);
   }
 
   function finishReveal(startIdx) {
+    cancelRide();
     revealed[startIdx] = true;
     revealedPaths[startIdx] = pathCache[startIdx];
+    redrawAll(participants.length);
     updateNameDestVisualState();
-    animating = false;
 
+    const color = COLORS[startIdx % COLORS.length];
     const destIdx = mapping[startIdx];
     modalName.textContent = participants[startIdx];
     modalDest.textContent = destinations[destIdx];
+    resultModal.style.setProperty('--player-color', color);
     resultModal.hidden = false;
+
+    fx.play('reveal');
+    fx.vibrate('reveal');
+    fx.confetti([color, color, ...COLORS]);
   }
 
-  modalCloseBtn.addEventListener('click', () => { resultModal.hidden = true; });
-  resultModal.addEventListener('click', (e) => { if (e.target === resultModal) resultModal.hidden = true; });
+  function closeResult() {
+    resultModal.hidden = true;
+    fx.stopConfetti();
+    // 따라 내려간 화면을 되돌려 다음 사람이 바로 이름을 누를 수 있게 한다.
+    if (scrollBeforeRide !== null && scrollBeforeRide !== window.scrollY) {
+      window.scrollTo({ top: scrollBeforeRide, behavior: fx.reducedMotion() ? 'auto' : 'smooth' });
+    }
+    scrollBeforeRide = null;
+  }
+  modalCloseBtn.addEventListener('click', closeResult);
+  resultModal.addEventListener('click', (e) => { if (e.target === resultModal) closeResult(); });
 
   /* ============ 전체 결과 보기 ============ */
   revealAllBtn.addEventListener('click', () => {
+    cancelRide();
     const n = participants.length;
     for (let i = 0; i < n; i++) {
       revealed[i] = true;
@@ -456,13 +606,22 @@
     allResultsList.innerHTML = '';
     participants.forEach((name, i) => {
       const li = document.createElement('li');
+      li.style.setProperty('--i', i);
       li.innerHTML = `<span>${escapeHtml(name)}</span><b>→ ${escapeHtml(destinations[mapping[i]])}</b>`;
       allResultsList.appendChild(li);
     });
     allResultsModal.hidden = false;
+
+    fx.play('revealAll', n);
+    fx.vibrate('reveal');
+    fx.confetti(COLORS);
   });
-  allResultsCloseBtn.addEventListener('click', () => { allResultsModal.hidden = true; });
-  allResultsModal.addEventListener('click', (e) => { if (e.target === allResultsModal) allResultsModal.hidden = true; });
+  function closeAllResults() {
+    allResultsModal.hidden = true;
+    fx.stopConfetti();
+  }
+  allResultsCloseBtn.addEventListener('click', closeAllResults);
+  allResultsModal.addEventListener('click', (e) => { if (e.target === allResultsModal) closeAllResults(); });
 
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, (ch) => ({
@@ -518,5 +677,6 @@
 
   /* ============ 초기화 ============ */
   loadSaved();
+  renderFxToggles();
   renderSetup();
 })();

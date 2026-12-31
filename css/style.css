@@ -59,6 +59,26 @@ html, body {
   color: var(--text-dim);
 }
 
+.fx-toggles {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.fx-toggle {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fx-toggle[aria-checked="false"] { color: var(--text-dim); background: none; }
+.fx-toggle:disabled { cursor: default; }
+
 .screen { display: block; }
 .screen[hidden] { display: none; }
 
@@ -267,6 +287,16 @@ html, body {
   color: #fff;
 }
 
+.dest-cell.suspense {
+  border-style: solid;
+  border-color: var(--player-color, var(--teal));
+  animation: suspense .16s linear infinite;
+}
+@keyframes suspense {
+  0%, 100% { transform: translateX(-2px) rotate(-1.5deg) scale(1.06); }
+  50% { transform: translateX(2px) rotate(1.5deg) scale(1.06); }
+}
+
 #ladderCanvas {
   display: block;
 }
@@ -339,6 +369,63 @@ html, body {
   font-size: 14px;
 }
 .results-list li b { color: var(--purple); }
+
+/* ===== 결과 공개 연출 ===== */
+.modal-backdrop.reveal::before {
+  content: "";
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  border: 10px solid var(--player-color, var(--purple));
+  border-radius: 50%;
+  opacity: 0;
+  animation: ring .7s ease-out;
+}
+.modal-backdrop.reveal .modal-card {
+  position: relative;
+  animation: reveal-card .45s cubic-bezier(.2, 1.5, .4, 1);
+}
+.modal-backdrop.reveal .modal-name { color: var(--player-color, var(--text-dim)); }
+.modal-backdrop.reveal .modal-dest {
+  overflow-wrap: anywhere;
+  animation: reveal-dest .5s .12s cubic-bezier(.2, 1.7, .4, 1) backwards;
+}
+.results-list li {
+  animation: result-in .3s calc(min(var(--i, 0) * 70ms, 800ms)) ease-out backwards;
+}
+@keyframes ring {
+  from { transform: scale(.4); opacity: .9; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+@keyframes reveal-card {
+  from { transform: scale(.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes reveal-dest {
+  from { transform: scale(.2); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes result-in {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 55;
+}
+
+/* 기기에서 '동작 줄이기'를 켠 경우 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .btn:active { transform: none; }
+}
 
 /* ===== 설치 토스트 ===== */
 .install-toast {

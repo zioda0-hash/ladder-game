@@ -1,8 +1,9 @@
-const CACHE_NAME = 'ladder-game-v1';
+const CACHE_NAME = 'ladder-game-v2';
 const APP_SHELL = [
   './',
   './index.html',
   './css/style.css',
+  './js/effects.js',
   './js/app.js',
   './manifest.json',
   './icons/icon-192.png',
@@ -13,7 +14,8 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      // 브라우저 HTTP 캐시에 남은 옛 파일이 새 버전에 섞이지 않도록 항상 새로 받는다.
+      .then((cache) => cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });

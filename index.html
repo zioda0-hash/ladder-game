@@ -27,6 +27,10 @@
   <header class="app-header">
     <h1>🪜 가족 사다리 게임</h1>
     <p class="subtitle">이름을 등록하고, 사다리를 타서 결과를 확인해보세요</p>
+    <div class="fx-toggles">
+      <button id="soundToggle" type="button" class="fx-toggle" role="switch" aria-label="소리" aria-checked="true" data-sfx="none"></button>
+      <button id="hapticsToggle" type="button" class="fx-toggle" role="switch" aria-label="진동" aria-checked="true" data-sfx="none"></button>
+    </div>
   </header>
 
   <!-- ===================== 설정 화면 ===================== -->
@@ -36,7 +40,7 @@
       <h2>참가자 <span id="participantCount" class="count-badge">0</span></h2>
       <div class="input-row">
         <input type="text" id="participantInput" placeholder="이름 입력 (예: 아빠)" maxlength="12" autocomplete="off">
-        <button id="addParticipantBtn" class="btn btn-add" aria-label="참가자 추가">추가</button>
+        <button id="addParticipantBtn" data-sfx="none" class="btn btn-add" aria-label="참가자 추가">추가</button>
       </div>
       <ul id="participantList" class="chip-list"></ul>
     </div>
@@ -45,14 +49,14 @@
       <h2>결과(목적지) <span id="destinationCount" class="count-badge">0</span></h2>
       <div class="input-row">
         <input type="text" id="destinationInput" placeholder="결과 입력 (예: 치킨 쏘기)" maxlength="20" autocomplete="off">
-        <button id="addDestinationBtn" class="btn btn-add" aria-label="결과 추가">추가</button>
+        <button id="addDestinationBtn" data-sfx="none" class="btn btn-add" aria-label="결과 추가">추가</button>
       </div>
       <ul id="destinationList" class="chip-list"></ul>
     </div>
 
     <p id="setupWarning" class="warning" hidden></p>
 
-    <button id="startGameBtn" class="btn btn-primary btn-large" disabled>사다리 만들기</button>
+    <button id="startGameBtn" data-sfx="none" class="btn btn-primary btn-large" disabled>사다리 만들기</button>
 
     <button id="clearAllBtn" class="btn btn-text">전체 초기화</button>
   </section>
@@ -67,7 +71,7 @@
 
     <p class="hint">이름을 눌러 결과를 확인하세요</p>
 
-    <div class="ladder-scroll">
+    <div id="ladderScroll" class="ladder-scroll">
       <div class="ladder-inner">
         <div id="namesRow" class="labels-row names-row"></div>
         <canvas id="ladderCanvas"></canvas>
@@ -76,14 +80,14 @@
     </div>
 
     <div class="game-toolbar bottom">
-      <button id="revealAllBtn" class="btn btn-ghost">전체 결과 한번에 보기</button>
+      <button id="revealAllBtn" data-sfx="none" class="btn btn-ghost">전체 결과 한번에 보기</button>
     </div>
   </section>
 
 </div>
 
 <!-- 결과 모달 -->
-<div id="resultModal" class="modal-backdrop" hidden>
+<div id="resultModal" class="modal-backdrop reveal" hidden>
   <div class="modal-card">
     <p class="modal-name" id="modalName"></p>
     <p class="modal-arrow">↓</p>
@@ -108,6 +112,7 @@
   <button id="installToastClose" aria-label="닫기">✕</button>
 </div>
 
+<script src="js/effects.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
